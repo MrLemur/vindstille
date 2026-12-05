@@ -1,0 +1,30 @@
+# SDK-generated project (recreate with make firmware)
+/build/
+/build_test/
+/generated/
+/gecko_sdk_*/
+/simplicity_sdk_*/
+
+# Build artifacts
+*.o
+*.d
+*.out
+*.axf
+*.map
+*.s37
+*.hex
+*.bin
+
+# Simplicity Studio / SLC local state
+.slps
+.projectlinkstore/
+autogen/
+.settings/
+.cproject
+.project
+
+# Editor / OS local state
+.vscode/
+.idea/
+*.swp
+.DS_Store

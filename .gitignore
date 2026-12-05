@@ -1,0 +1,13 @@
+# build output
+gen/
+# toolchain archives (large; only needed to (re)build the Docker image)
+dl/
+# secrets / local
+.env
+*.log
+# Local virtualenv and reference checkouts
+cdpvenv/
+refs/
+gen-btl/
+# ota files made by make ota
+ota/

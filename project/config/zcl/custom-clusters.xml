@@ -1,0 +1,36 @@
+<?xml version="1.0"?>
+<!--
+  Vindstille's manufacturer-specific cluster.
+  Loaded into the ZAP data model via a zcl-xml-standalone package reference in
+  config/zcl/vindstille.zap. Cluster id + manufacturer code + attribute
+  ids MUST match the #defines in src/app.h and the Zigbee2MQTT converter.
+
+  Cluster id is in the manufacturer-specific range (0xFC00-0xFFFF) and every
+  attribute inherits the cluster's manufacturerCode (0x1002).
+-->
+<configurator>
+  <domain name="MGM"/>
+  <cluster manufacturerCode="0x1002">
+    <name>MGM Debug</name>
+    <domain>MGM</domain>
+    <description>Vindstille diagnostics, air-quality readings and device settings.</description>
+    <code>0xFC10</code>
+    <define>MGM_DEBUG_CLUSTER</define>
+    <client init="false" tick="false">false</client>
+    <server init="false" tick="false">true</server>
+    <attribute side="server" code="0x0000" define="MGM_DEBUG_ENABLED" type="BOOLEAN" writable="true" default="0x00" optional="true">debug mode on/off (10 s sampling)</attribute>
+    <attribute side="server" code="0x0001" define="MGM_DEBUG_TEXT" type="CHAR_STRING" length="32" writable="false" reportable="true" default="" optional="true">last firmware debug line</attribute>
+    <attribute side="server" code="0x0002" define="MGM_DEBUG_STATUS" type="INT8U" min="0x00" max="0xFF" writable="false" reportable="true" default="0x00" optional="true">last read status (0=OK,1=I2C,2=CRC)</attribute>
+    <attribute side="server" code="0x0003" define="MGM_SAMPLE_INTERVAL_S" type="INT16U" min="0x0001" max="0xFFFF" writable="true" default="0x001E" optional="true">normal (non-debug) sample interval, seconds</attribute>
+    <attribute side="server" code="0x0004" define="MGM_PM25_X10" type="INT16U" min="0x0000" max="0xFFFF" writable="false" reportable="true" default="0x0000" optional="true">PM2.5, 0.1 ug/m3</attribute>
+    <attribute side="server" code="0x0005" define="MGM_VOC_X10" type="INT16U" min="0x0000" max="0xFFFF" writable="false" reportable="true" default="0x0000" optional="true">VOC index x10</attribute>
+    <attribute side="server" code="0x0006" define="MGM_KEEP_AWAKE" type="BOOLEAN" writable="true" reportable="true" default="0x00" optional="true">keep LCD backlight on (disable timeout)</attribute>
+      <attribute side="server" code="0x0007" define="MGM_DISPLAY_ICONS" type="INT16U" min="0x0000" max="0xFFFF" writable="true" reportable="true" default="0x0000" optional="true">spare LCD icons bitmask (window, living room, floor, air cleaner, add air cleaner, house, trees)</attribute>
+      <attribute side="server" code="0x0008" define="MGM_BACKLIGHT_BRIGHTNESS" type="INT8U" min="0x01" max="0x64" writable="true" reportable="true" default="0x64" optional="true">backlight brightness, percent</attribute>
+      <attribute side="server" code="0x0009" define="MGM_TEMP_UNIT" type="INT8U" min="0x00" max="0x01" writable="true" reportable="true" default="0x00" optional="true">screen temperature unit: 0 Celsius, 1 Fahrenheit</attribute>
+      <attribute side="server" code="0x000A" define="MGM_TEMP_OFFSET" type="INT16S" min="0xF830" max="0x07D0" writable="true" reportable="true" default="0x0000" optional="true">temperature calibration offset, 0.01 degC</attribute>
+      <attribute side="server" code="0x000B" define="MGM_HUMIDITY_OFFSET" type="INT16S" min="0xF448" max="0x0BB8" writable="true" reportable="true" default="0x0000" optional="true">humidity calibration offset, 0.01 %RH</attribute>
+      <attribute side="server" code="0x000C" define="MGM_AUTO_COMPENSATION" type="INT8U" min="0x00" max="0x01" writable="true" reportable="true" default="0x01" optional="true">automatic case-heat correction: 0 off, 1 on</attribute>
+      <attribute side="server" code="0x000D" define="MGM_FIRMWARE_BUILD" type="INT16U" min="0x0000" max="0xFFFF" writable="false" default="0x0000" optional="true">firmware build (FW_VERSION of the running image)</attribute>
+  </cluster>
+</configurator>

@@ -1,0 +1,111 @@
+# Silicon Labs Configurator project (SLCP) — source of truth for the build.
+# `slc generate` reads this file, pulls the listed components from the SDK,
+# runs the ZAP tool over config/zcl to emit the ZCL data model, and produces a
+# Makefile/CMake project under ./build. Edit THIS file (not generated output)
+# to add components, then regenerate.
+
+project_name: vindstille
+label: Vindstille — IKEA VINDSTYRKA custom Zigbee firmware (router)
+description: >
+  Vindstille: custom firmware for the IKEA VINDSTYRKA (E2112) air sensor on the
+  Silicon Labs MGM210L022JNF2 module (EFR32MG21). A mains-powered Zigbee router
+  that reads a Sensirion SEN5x over I2C, drives the LCD and backlight, and
+  reports temperature, humidity, PM2.5 and VOC to Home Assistant via
+  Zigbee2MQTT.
+
+package: Zigbee
+category: Zigbee Application
+quality: experimental
+
+# The target part is NOT set here — it is passed to `slc generate` on the CLI
+# via `--with MGM210LA22JNF2` (see build_in_container.sh). slc resolves that OPN to the
+# EFR32MG21 die + the module's flash/RF part data.
+
+sdk:
+  # Simplicity SDK 2026.6.0 is the June LTS (newest + production baseline).
+  id: silabs.simplicity_sdk
+  version: "2026.6.0"
+
+toolchain_settings:
+  - option: optimize
+    value: size            # -Os: flash + power both benefit
+
+component:
+  # --- Zigbee stack: full PRO stack = mains-powered ROUTER (VINDSTYRKA) ---
+  - id: zigbee_pro_stack
+  - id: zigbee_source_route
+  - id: zigbee_network_steering          # commissioning: join an open network
+  - id: zigbee_update_tc_link_key
+  - id: zigbee_scan_dispatch
+  - id: zigbee_counters
+
+  # --- ZCL application framework + the clusters this device exposes ---
+  - id: zigbee_zcl_framework_core
+  - id: zigbee_basic                      # 0x0000 Basic  (mfr/model strings)
+  - id: zigbee_identify                   # 0x0003 Identify
+  - id: zigbee_on_off                     # 0x0006 On/Off = LCD backlight switch
+  - id: zigbee_on_off                     # 0x0006 On/Off = LCD backlight switch
+  - id: zigbee_reporting                  # attribute reporting engine
+  - id: zigbee_find_and_bind_target
+
+  # --- OTA: client downloads an image into the bootloader storage slot, then
+  # reboots into the Gecko bootloader (project/../bootloader) to apply it ---
+  - id: zigbee_ota_client
+  - id: zigbee_ota_client_policy
+  - id: zigbee_ota_storage_simple
+  - id: zigbee_ota_storage_simple_eeprom
+  - id: zigbee_ota_bootload
+  - id: printf                            # slot-manager (OTA storage) needs printf.h
+
+  # --- Platform / power ---
+  - id: sl_main                           # provides main() init + super-loop
+  - id: device_init
+  - id: clock_manager                     # bus-clock enable for peripherals
+  - id: power_manager                     # EM2/EM4 sleep management
+  - id: sleeptimer
+  - id: nvm3_default                      # persists the power-cycle-reset counter
+  - id: i2cspm                            # I2C Simple Poll Master (sensor bus)
+    instance: [sensor]
+
+  # --- Debug (RTT logging; pull for production to save power) ---
+  - id: segger_rtt
+  - id: iostream_rtt
+
+source:
+  - path: src/app.c
+  - path: src/temp_sensor.c
+  - path: src/debug.c
+  - path: src/display.c
+  - path: src/factory_reset.c
+  - path: src/backlight.c
+  - path: src/icons.c
+  - path: src/calibration.c
+  - path: src/ota_progress.c
+
+include:
+  - path: src
+
+config_file:
+  - path: config/zcl/vindstille.zap
+    directory: zcl
+
+configuration:
+  # Leave room for temperature, humidity, air quality and future reporting.
+  - name: SL_ZIGBEE_BINDING_TABLE_SIZE
+    value: 8
+  # OTA image identity (manufacturer code 0x1002 comes from the ZAP model).
+  # Firmware version 1 is what gets flashed over SWD; OTA test images use 2+.
+  - name: SL_ZIGBEE_AF_PLUGIN_OTA_CLIENT_POLICY_IMAGE_TYPE_ID
+    value: 1
+  - name: SL_APPLICATION_VERSION
+    value: 1
+  # Primary network: mains-powered ROUTER on a Zigbee 3.0 secured network. The
+  # VINDSTYRKA is mains-powered, so it stays awake and relays for the mesh.
+  - name: SLI_ZIGBEE_PRIMARY_NETWORK_DEVICE_TYPE
+    value: SLI_ZIGBEE_NETWORK_DEVICE_TYPE_ROUTER
+  - name: SLI_ZIGBEE_PRIMARY_NETWORK_SECURITY_TYPE
+    value: SLI_ZIGBEE_NETWORK_SECURITY_TYPE_3_0
+  # Mains router: modest TX power is plenty indoors and easy on the PCB's
+  # decoupling (raise later if mesh range needs it).
+  - name: SL_ZIGBEE_AF_PLUGIN_NETWORK_STEERING_RADIO_TX_POWER
+    value: 8
