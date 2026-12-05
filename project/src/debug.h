@@ -17,8 +17,8 @@ void debug_set_enabled(bool enabled);
 void debug_set_normal_interval_s(uint16_t seconds);
 
 // Emit one log line. Always written to the SWD/RTT console; when debug mode is
-// enabled it is also published to the ZCL debug_text / debug_status attributes,
+// enabled it is also published to the ZCL debug_text attribute,
 // which the reporting engine pushes to Home Assistant.
-void debug_log(uint8_t status, const char *fmt, ...);
+void debug_log(const char *fmt, ...);
 
 #endif  // DEBUG_H

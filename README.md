@@ -4,7 +4,10 @@ Vindstille replaces the firmware on the IKEA VINDSTYRKA air quality sensor (E211
 
 Vindstille started from the Zigbee application skeleton in the MIT-licensed [Dormouse](https://github.com/temonuv/dormouse) project.
 
-> **First install erases the IKEA firmware and bootloader permanently.** It requires access to the SWD pads inside the case. A device erase unlocked the single E2112 used for development. The current install instructions have yet to be tested on another stock unit. Unplug the sensor before soldering.
+> [!WARNING]
+> **First install permanently erases the IKEA firmware and bootloader. There is no supported way to restore the stock firmware.**
+>
+> Installation requires access to the SWD pads inside the case. A device erase unlocked the single E2112 used for development. The current install instructions have yet to be tested on another stock unit. Unplug the sensor before soldering.
 
 ## What you need
 
@@ -34,7 +37,7 @@ make image                # build the toolchain image once (about 4 GB)
 make firmware bootloader FW_VERSION=1
 ```
 
-This gives you `gen/build/debug/vindstille.hex` and `gen-btl/build/debug/vindstille-bootloader.hex`. Every image you ship needs a higher `FW_VERSION` than the one running on the device.
+This gives you `gen/build/debug/vindstille.hex` and `gen-btl/build/debug/vindstille-bootloader.hex`. For an OTA update, use a higher `FW_VERSION` than the one running on the device. Supported build numbers are 1 to 65535.
 
 ## Flash over SWD
 
@@ -109,10 +112,13 @@ Through Z2M's discovery you get:
 - `temperature_offset`, `humidity_offset`: calibration offsets added to the readings on the screen and in Zigbee.
 - `auto_compensation`: turns the automatic case-heat correction on or off. It is on by default.
 - `firmware_build`: the version of the firmware that is running (read only, diagnostic). Z2M must be restarted after updating the converter before it can read this.
+- `sensor_status`: `ok`, `i2c_error` or `crc_error` from the last sensor read.
 
-These settings are saved on the device and restored after a power cycle.
+The device saves the display and calibration settings. The measurement interval resets to 30 seconds after a reboot. Zigbee reporting has its own intervals in the converter.
 
 ### Calibrating temperature and humidity
+
+The 0.01 °C and 0.01 %RH figures describe reporting resolution. Accuracy depends on the sensor and how well the case-heat correction matches the unit.
 
 The firmware estimates case heating as 2.0 °C with the backlight off and up to 2.85 °C at full brightness. The correction ramps up after power-on with a ten-minute time constant. Relative humidity is recalculated at the corrected temperature before applying the calibration offsets.
 

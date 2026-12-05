@@ -15,6 +15,7 @@
 import {Zcl} from 'zigbee-herdsman';
 import * as m from 'zigbee-herdsman-converters/lib/modernExtend';
 import * as exposes from 'zigbee-herdsman-converters/lib/exposes';
+import {logger} from 'zigbee-herdsman-converters/lib/logger';
 
 const e = exposes.presets;
 const ea = exposes.access;
@@ -31,6 +32,7 @@ const ICONS = [
     ['trees', 'Trees icon on the LCD'],
 ];
 const iconKey = (name) => `icon_${name}`;
+const pendingIconWrites = new WeakMap();
 
 const displayIcons = {
     isModernExtend: true,
@@ -53,15 +55,21 @@ const displayIcons = {
     toZigbee: [
         {
             key: ICONS.map(([name]) => iconKey(name)),
-            convertSet: async (entity, key, value, meta) => {
-                let mask = 0;
-                ICONS.forEach(([name], bit) => {
-                    const k = iconKey(name);
-                    const on = k === key ? String(value).toUpperCase() === 'ON' : meta.state[k] === 'ON';
-                    if (on) mask |= 1 << bit;
+            convertSet: async (entity, key, value) => {
+                const bit = 1 << ICONS.findIndex(([name]) => iconKey(name) === key);
+                const state = String(value).toUpperCase();
+                if (state !== 'ON' && state !== 'OFF') throw new Error('Expected ON or OFF');
+                const previous = pendingIconWrites.get(entity) ?? Promise.resolve();
+                const write = previous.then(async () => {
+                    const options = {manufacturerCode: 0x1002};
+                    const {displayIcons: mask} = await entity.read('mgmDebug', ['displayIcons'], options);
+                    if (!Number.isInteger(mask)) throw new Error('Could not read the LCD icon mask');
+                    const nextMask = state === 'ON' ? mask | bit : mask & ~bit;
+                    await entity.write('mgmDebug', {displayIcons: nextMask}, options);
+                    return {state: {[key]: state}};
                 });
-                await entity.write('mgmDebug', {displayIcons: mask}, {manufacturerCode: 0x1002});
-                return {state: {[key]: String(value).toUpperCase() === 'ON' ? 'ON' : 'OFF'}};
+                pendingIconWrites.set(entity, write.then(() => undefined, () => undefined));
+                return write;
             },
             convertGet: async (entity) => {
                 await entity.read('mgmDebug', ['displayIcons'], {manufacturerCode: 0x1002});
@@ -77,7 +85,11 @@ const firmwareBuildRead = {
         async (device) => {
             const endpoint = device.getEndpoint(1);
             if (!endpoint) return;
-            await endpoint.read('mgmDebug', ['firmwareBuild'], {manufacturerCode: 0x1002}).catch(() => {});
+            try {
+                await endpoint.read('mgmDebug', ['firmwareBuild'], {manufacturerCode: 0x1002});
+            } catch (error) {
+                logger.warning(`Could not read firmware build from ${device.ieeeAddr}: ${error.message}`, 'vindstille');
+            }
         },
     ],
 };
@@ -99,6 +111,7 @@ export default {
             ID: 0xfc10,
             manufacturerCode: 0x1002,
             attributes: {
+                sensorStatus: {name: 'sensorStatus', ID: 0x0002, type: Zcl.DataType.UINT8},
                 sampleInterval: {name: 'sampleInterval', ID: 0x0003, type: Zcl.DataType.UINT16, write: true},
                 pm25: {name: 'pm25', ID: 0x0004, type: Zcl.DataType.UINT16},
                 vocIndex: {name: 'vocIndex', ID: 0x0005, type: Zcl.DataType.UINT16},
@@ -113,6 +126,17 @@ export default {
             },
             commands: {},
             commandsResponse: {},
+        }),
+        m.enumLookup({
+            name: 'sensor_status',
+            lookup: {ok: 0, i2c_error: 1, crc_error: 2},
+            cluster: 'mgmDebug',
+            attribute: 'sensorStatus',
+            zigbeeCommandOptions: {manufacturerCode: 0x1002},
+            description: 'Status of the last sensor read',
+            access: 'STATE_GET',
+            entityCategory: 'diagnostic',
+            reporting: {min: 0, max: 300, change: 1},
         }),
         m.numeric({
             name: 'pm25',
@@ -165,7 +189,7 @@ export default {
             valueMax: 3600,
             valueStep: 1,
             unit: 's',
-            description: 'How often the sensor is read and reported (resets to the firmware default after a reboot)',
+            description: 'Time between sensor reads, independent of Zigbee reporting. Resets after a reboot.',
             access: 'ALL',
             entityCategory: 'config',
         }),

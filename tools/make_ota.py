@@ -38,13 +38,13 @@ def application_data(addr, image):
         raise SystemExit('application properties not found via the vector table')
     return image[ptr + 28:ptr + 56]
 
-def build_gbl(addr, image):
+def build_gbl(addr, image, app_data):
     if addr % 8192:
         raise SystemExit('image start must be page aligned')
     out = tag(0x03A617EB, struct.pack('<II', 0x03000000, 0))          # header v3, type none
     # The application tag is what marks the GBL as holding an application. Without it
     # the bootloader verifies the slot, finds no application and boots the old app.
-    out += tag(0xF40A0AF4, application_data(addr, image))             # application info
+    out += tag(0xF40A0AF4, app_data)                                  # application info
     out += tag(0xFD0303FD, struct.pack('<I', addr) + image)           # erase + program
     out += struct.pack('<II', 0xFC0404FC, 4)                          # end tag header
     out += struct.pack('<I', zlib.crc32(out) & 0xFFFFFFFF)
@@ -67,8 +67,15 @@ ap.add_argument('--version', type=int, required=True)
 ap.add_argument('--image-type', type=lambda x: int(x, 0), default=1)
 ap.add_argument('--manufacturer', type=lambda x: int(x, 0), default=0x1002)
 a = ap.parse_args()
+if not 1 <= a.version <= 65535:
+    ap.error('--version must be between 1 and 65535')
 addr, image = read_hex(a.hex)
-gbl = build_gbl(addr, image)
+app_data = application_data(addr, image)
+embedded_version = struct.unpack_from('<I', app_data, 4)[0]
+if embedded_version != a.version:
+    ap.error(f'embedded application version is {embedded_version}, requested {a.version}. '
+             f'Rebuild the firmware with FW_VERSION={a.version} before packaging it.')
+gbl = build_gbl(addr, image, app_data)
 open(a.out + '.gbl', 'wb').write(gbl)
 open(a.out + '.ota', 'wb').write(build_ota(gbl, a.manufacturer, a.image_type, a.version))
 print(f'app 0x{addr:x}..0x{addr+len(image):x} ({len(image)} B), gbl {len(gbl)} B')

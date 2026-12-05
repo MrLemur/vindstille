@@ -86,7 +86,7 @@ static void measure_event_handler(sl_zigbee_af_event_t *event)
     display_set_status(false, false);       // pairing icon until we are on a network
     sl_status_t st_steer = sl_zigbee_af_network_steering_start();
     (void)st_steer; // Steering might already be in progress (SL_STATUS_INVALID_STATE)
-    debug_log(0, "JOINTRACE nwkstate=%d steer_status=0x%04lX",
+    debug_log("JOINTRACE nwkstate=%d steer_status=0x%04lX",
               (int)sl_zigbee_af_network_state(), (unsigned long)st_steer);
     sl_zigbee_af_event_set_delay_ms(&measure_event, JOIN_RETRY_MS);
     return;
@@ -94,6 +94,10 @@ static void measure_event_handler(sl_zigbee_af_event_t *event)
 
   float celsius = 0.0f, humidity = 0.0f;
   temp_sensor_status_t st = temp_sensor_read(&celsius, &humidity);
+  uint8_t sensor_status = (uint8_t)st;
+  (void)sl_zigbee_af_write_manufacturer_specific_server_attribute(
+      SENSOR_ENDPOINT, ZCL_DEBUG_CLUSTER, ZCL_DEBUG_STATUS_ATTR,
+      MGM_MANUFACTURER_CODE, &sensor_status, ZCL_INT8U_ATTRIBUTE_TYPE);
   if (st == TEMP_SENSOR_OK) {
     calibration_apply(&celsius, &humidity);   // the only place the user offsets are added
   }
@@ -116,7 +120,7 @@ static void measure_event_handler(sl_zigbee_af_event_t *event)
     sl_zigbee_af_write_manufacturer_specific_server_attribute(
         SENSOR_ENDPOINT, ZCL_DEBUG_CLUSTER, ZCL_DEBUG_VOC_ATTR,
         MGM_MANUFACTURER_CODE, (uint8_t *)&voc, ZCL_INT16U_ATTRIBUTE_TYPE);
-    debug_log(0, "AIR pm25x10=%u vocx10=%u", (unsigned)pm25, (unsigned)voc);
+    debug_log("AIR pm25x10=%u vocx10=%u", (unsigned)pm25, (unsigned)voc);
   }
 
   if (st != TEMP_SENSOR_OK) {
@@ -126,7 +130,7 @@ static void measure_event_handler(sl_zigbee_af_event_t *event)
   // RTT log every cycle; mirrored to HA's debug cluster only in debug mode.
   int whole = centi / 100;
   int frac = (centi < 0 ? -centi : centi) % 100;
-  debug_log((uint8_t)st, "T=%s%d.%02dC RH=%u%% st=%u",
+  debug_log("T=%s%d.%02dC RH=%u%% st=%u",
             (centi < 0 && whole == 0) ? "-" : "", whole, frac,
             (unsigned)(rh_centi / 100), (unsigned)st);
 

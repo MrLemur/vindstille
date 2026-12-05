@@ -23,6 +23,20 @@ OPENOCD_CMD = $(OPENOCD) $(OPENOCD_IF) -c "transport select swd" -f target/silab
 .DEFAULT_GOAL := help
 .PHONY: help image firmware bootloader ota index flash flash-app clean
 
+# Keep standalone packaging and indexing available for existing build output.
+ifneq ($(filter image,$(MAKECMDGOALS)),)
+firmware bootloader: | image
+endif
+ifneq ($(filter firmware,$(MAKECMDGOALS)),)
+ota flash flash-app: | firmware
+endif
+ifneq ($(filter bootloader,$(MAKECMDGOALS)),)
+flash: | bootloader
+endif
+ifneq ($(filter ota,$(MAKECMDGOALS)),)
+index: | ota
+endif
+
 help: ## list the targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-11s %s\n", $$1, $$2}'
 	@echo

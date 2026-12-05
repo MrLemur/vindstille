@@ -63,7 +63,7 @@ void debug_set_enabled(bool enabled)
   }
 }
 
-void debug_log(uint8_t status, const char *fmt, ...)
+void debug_log(const char *fmt, ...)
 {
   char msg[40];
   va_list ap;
@@ -89,7 +89,4 @@ void debug_log(uint8_t status, const char *fmt, ...)
   sl_zigbee_af_write_manufacturer_specific_server_attribute(
       SENSOR_ENDPOINT, ZCL_DEBUG_CLUSTER, ZCL_DEBUG_TEXT_ATTR,
       MGM_MANUFACTURER_CODE, zstr, ZCL_CHAR_STRING_ATTRIBUTE_TYPE);
-  sl_zigbee_af_write_manufacturer_specific_server_attribute(
-      SENSOR_ENDPOINT, ZCL_DEBUG_CLUSTER, ZCL_DEBUG_STATUS_ATTR,
-      MGM_MANUFACTURER_CODE, &status, ZCL_INT8U_ATTRIBUTE_TYPE);
 }
